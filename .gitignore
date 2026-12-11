@@ -1,0 +1,7 @@
+build/
+.clean-check/
+.fresh-check/
+*.elf
+*.hex
+*.o
+.DS_Store
