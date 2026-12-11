@@ -34,7 +34,7 @@ brew tap osx-cross/avr
 brew install avr-gcc make
 ```
 
-The commands below were verified with AVR GCC 9.5.0, AVR Libc 2.1.0, and Clang on macOS. CI verifies them with the Ubuntu packages above.
+CI verifies the build, tests, and lint checks on a fresh Ubuntu environment with the packages above.
 
 ## Build and test
 
