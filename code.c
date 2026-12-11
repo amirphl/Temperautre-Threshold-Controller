@@ -1,12 +1,14 @@
+#ifndef F_CPU
+#define F_CPU 1000000UL
+#endif
 
-
-#include <avr\io.h>
-#include <avr\interrupt.h>
-#include <util\delay.h>
+#include <avr/io.h>
+#include <avr/interrupt.h>
+#include <util/delay.h>
 #include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
-#include <string.h>
+
+#include "controller.h"
 
 #define degree_sysmbol 0xdf
 /* 
@@ -20,10 +22,7 @@
 #define EN PA3 							/* Define Enable signal pin */
 
 
-volatile int currentRow = 1;
-volatile char dogment[10];
-volatile int column = 1;
-volatile int overflowCounter = 0;
+volatile ControllerState controller;
 volatile int last_temperature;
 volatile int threshold = 25;
 
@@ -78,7 +77,7 @@ void LCD_Init (void)					/* LCD Initialize function */
 }
 
 
-void LCD_String (char *str)				/* Send string to LCD function */
+void LCD_String (const char *str)				/* Send string to LCD function */
 {
 	int i;
 	for(i=0;str[i]!=0;i++)				/* Send each char of string till the NULL */
@@ -87,7 +86,7 @@ void LCD_String (char *str)				/* Send string to LCD function */
 	}
 }
 
-void LCD_String_xy (char row, char pos, char *str)	/* Send string to LCD with xy position */
+void LCD_String_xy (char row, char pos, const char *str)	/* Send string to LCD with xy position */
 {
 	if (row == 0 && pos<16)
 	LCD_Command((pos & 0x0F)|0x80);		/* Command of first row and required position<16 */
@@ -202,7 +201,7 @@ ISR(INT0_vect){
 }
 
 
-int main()
+int main(void)
 {
 	char Temperature[20];
 	memset(Temperature,0,20);
@@ -227,13 +226,12 @@ int main()
 
 	while(1)
 	{
-		last_temperature = (int)(ADC_Read(0) * 0.488);
-		if(threshold < last_temperature){
-			TIMSK |=(1<<OCIE0);
-			//PORTD |=(1 << PD4);
+		last_temperature = temperature_from_adc(ADC_Read(0));
+		if(controller_sample(&controller, last_temperature, threshold)){
+			TIMSK |= (1 << OCIE0);
 		}else{
-			TIMSK &= ~(1<<OCIE0);
-			//PORTD &= ~(1 << PD4);
+			TIMSK &= ~(1 << OCIE0);
+			PORTD &= ~(1 << PD4);
 		}
 	   sprintf(Temperature,"Thresh: %d", threshold);/* convert integer value to ASCII string */
 	   //itoa(threshold, Temperature, 10);
@@ -247,21 +245,16 @@ int main()
 	return 0;
 }
 
-//ISR(TIMER0_OVF_vect)
 ISR(TIMER0_COMP_vect)
 {
-    overflowCounter++;
-	if(overflowCounter == 96){
-		if(last_temperature > threshold){
-			PORTD |= (1 << PD4);
-		}else{
-			PORTD &= ~(1 << PD4);
-		}
-		if(PORTD & (1 << PD5)){
-			PORTD &= ~(1 << PD5);
-		}else{
-			PORTD |= (1 << PD5);
-		}
-		overflowCounter = 0;
+	controller_compare(&controller, last_temperature, threshold);
+	if(controller.alarm_enabled){
+		PORTD |= (1 << PD4);
+	}else{
+		PORTD &= ~(1 << PD4);
+	}
+	if(controller.compare_count == ALARM_COMPARE_COUNT){
+		PORTD ^= (1 << PD5);
+		controller.compare_count = 0;
 	}
 }
