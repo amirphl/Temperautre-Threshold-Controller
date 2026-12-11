@@ -69,3 +69,7 @@ Hardware-in-the-loop flashing and physical sensor behavior require the circuit a
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and pull request checklist.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
